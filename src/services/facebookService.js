@@ -8,7 +8,7 @@ exports.generateAuthUrl = ({ id, redirectUri, apiVersion }) => {
   return `https://www.facebook.com/${apiVersion}/dialog/oauth` +
     `?client_id=${id}` +
     `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-    `&scope=public_profile,email` +
+    `&scope=public_profile,email,ads_management,business_management` +
     `&response_type=code`;
 };
 
@@ -18,7 +18,6 @@ exports.generateAuthUrl = ({ id, redirectUri, apiVersion }) => {
  * @param { id, secret, redirectUri, apiVersion }
  */
 exports.exchangeToken = async (code, { id, secret, redirectUri, apiVersion }) => {
-  // Step 1: Get short-lived token
   const short = await axios.get(`https://graph.facebook.com/${apiVersion}/oauth/access_token`, {
     params: {
       client_id: id,
@@ -28,7 +27,6 @@ exports.exchangeToken = async (code, { id, secret, redirectUri, apiVersion }) =>
     }
   });
 
-  // Step 2: Exchange for long-lived token (~60 days)
   const long = await axios.get(`https://graph.facebook.com/${apiVersion}/oauth/access_token`, {
     params: {
       grant_type: 'fb_exchange_token',
@@ -42,4 +40,180 @@ exports.exchangeToken = async (code, { id, secret, redirectUri, apiVersion }) =>
     accessToken: long.data.access_token,
     expiresIn: long.data.expires_in
   };
+};
+
+/**
+ * List ad accounts for the authenticated user.
+ * @param accessToken User access token
+ * @param { apiVersion, fields }
+ */
+exports.listAdAccounts = async (accessToken, { apiVersion, fields }) => {
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/me/adaccounts`, {
+    params: {
+      access_token: accessToken,
+      fields: fields ? fields.join(',') : 'name,account_id,status'
+    }
+  });
+  return response.data;
+};
+
+/**
+ * Get details of a specific ad account.
+ * @param accountId Ad account ID (e.g., act_123456)
+ * @param { apiVersion, fields }
+ */
+exports.getAdAccountDetails = async (accountId, { apiVersion, fields }) => {
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}`, {
+    params: {
+      access_token: accessToken,
+      fields: fields ? fields.join(',') : 'name,business_name,account_status,balance,currency'
+    }
+  });
+  return response.data;
+};
+
+/**
+ * Get campaigns for an ad account.
+ * @param accountId Ad account ID (e.g., act_123456)
+ * @param { apiVersion, fields }
+ */
+exports.getCampaigns = async (accountId, { apiVersion, fields }) => {
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`, {
+    params: {
+      access_token: accessToken,
+      fields: fields ? fields.join(',') : 'name,id,status,objective'
+    }
+  });
+  return response.data;
+};
+
+/**
+ * Create a new campaign.
+ * @param accountId Ad account ID (e.g., act_123456)
+ * @param { apiVersion, name, objective, status }
+ */
+exports.createCampaign = async (accountId, { apiVersion, name, objective, status }) => {
+  const response = await axios.post(`https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`, {
+    name,
+    objective,
+    status,
+    access_token: accessToken
+  });
+  return response.data;
+};
+
+/**
+ * Get ad sets for a campaign.
+ * @param campaignId Campaign ID
+ * @param { apiVersion, fields }
+ */
+exports.getAdSets = async (campaignId, { apiVersion, fields }) => {
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${campaignId}/adsets`, {
+    params: {
+      access_token: accessToken,
+      fields: fields ? fields.join(',') : 'name,id,status,daily_budget,targeting'
+    }
+  });
+  return response.data;
+};
+
+/**
+ * Get activities for an ad set.
+ * @param adSetId Ad set ID
+ * @param { apiVersion, fields, time_range, since, until, limit, after }
+ */
+exports.getAdSetActivities = async (adSetId, { apiVersion, fields, time_range, since, until, limit, after }) => {
+  const params = {
+    access_token: accessToken,
+    fields: fields ? fields.join(',') : 'event_time,actor_name,translated_event_type'
+  };
+  if (time_range) params.time_range = JSON.stringify(time_range);
+  else {
+    if (since) params.since = since;
+    if (until) params.until = until;
+  }
+  if (limit) params.limit = limit;
+  if (after) params.after = after;
+
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${adSetId}/activities`, { params });
+  return response.data;
+};
+
+/**
+ * Get ads for an ad set.
+ * @param adSetId Ad set ID
+ * @param { apiVersion, fields }
+ */
+exports.getAds = async (adSetId, { apiVersion, fields }) => {
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${adSetId}/ads`, {
+    params: {
+      access_token: accessToken,
+      fields: fields ? fields.join(',') : 'name,id,status,creative'
+    }
+  });
+  return response.data;
+};
+
+/**
+ * Create a new ad.
+ * @param adSetId Ad set ID
+ * @param { apiVersion, name, creative, status }
+ */
+exports.createAd = async (adSetId, { apiVersion, name, creative, status }) => {
+  const response = await axios.post(`https://graph.facebook.com/${apiVersion}/${adSetId}/ads`, {
+    name,
+    adset_id: adSetId,
+    creative,
+    status,
+    access_token: accessToken
+  });
+  return response.data;
+};
+
+/**
+ * Get video ad insights for KPIs like views, impressions, reach, VTR, and average view duration.
+ * @param adId Ad ID
+ * @param { apiVersion, fields, time_range, since, until }
+ */
+exports.getVideoAdInsights = async (adId, { apiVersion, fields, time_range, since, until }) => {
+  const params = {
+    access_token: accessToken,
+    fields: fields ? fields.join(',') : 'video_views,impressions,reach,video_30_sec_watched_actions,video_avg_time_watched_actions',
+    level: 'ad'
+  };
+  if (time_range) params.time_range = JSON.stringify(time_range);
+  else {
+    if (since) params.since = since;
+    if (until) params.until = until;
+  }
+
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${adId}/insights`, { params });
+  return response.data;
+};
+
+/**
+ * Get campaign insights for specified KPIs, including video metrics.
+ * @param campaignId Campaign ID
+ * @param { apiVersion, fields, time_range, since, until }
+ */
+exports.getCampaignInsights = async (campaignId, { apiVersion, fields, time_range, since, until }) => {
+  const defaultFields = [
+    'campaign_id', 'adset_id', 'ad_id', 'impressions', 'reach', 'clicks', 'inline_link_clicks',
+    'spend', 'actions', 'action_values', 'cost_per_action_type', 'cpc', 'cpm', 'ctr', 'frequency',
+    'bid_amount', 'daily_budget', 'lifetime_budget', 'budget_remaining',
+    'video_views', 'video_30_sec_watched_actions', 'video_avg_time_watched_actions'
+  ];
+  const params = {
+    access_token: accessToken,
+    fields: fields ? fields.join(',') : defaultFields.join(','),
+    level: 'campaign'
+  };
+  if (time_range) params.time_range = JSON.stringify(time_range);
+  else {
+    if (since) params.since = since;
+    if (until) params.until = until;
+  }
+
+  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${campaignId}/insights`, { params });
+  return response.data;
 };

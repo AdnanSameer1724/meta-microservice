@@ -1,0 +1,21 @@
+const express = require('express');
+const adAccountController = require('../controllers/adAccountController');
+const campaignController = require('../controllers/campaignController');
+const adSetController = require('../controllers/adSetController');
+const adController = require('../controllers/adController');
+const videoInsightsController = require('../controllers/videoInsightsController');
+const campaignInsightsController = require('../controllers/campaignInsightsController');
+const router = express.Router();
+
+router.get('/adaccounts', adAccountController.getAdAccounts);
+router.get('/adaccounts/:accountId', adAccountController.getAdAccountDetails);
+router.get('/adaccounts/:accountId/campaigns', campaignController.getCampaigns);
+router.post('/adaccounts/:accountId/campaigns', campaignController.createCampaign);
+router.get('/campaigns/:campaignId/adsets', adSetController.getAdSets);
+router.get('/adsets/:adSetId/activities', adSetController.getAdSetActivities);
+router.get('/adsets/:adSetId/ads', adController.getAds);
+router.post('/adsets/:adSetId/ads', adController.createAd);
+router.get('/ads/:adId/insights', videoInsightsController.getVideoAdInsights);
+router.get('/campaigns/:campaignId/insights', campaignInsightsController.getCampaignInsights);
+
+module.exports = router;
