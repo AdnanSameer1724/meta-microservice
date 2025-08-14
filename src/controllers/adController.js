@@ -4,7 +4,7 @@ const { FB_API_VERSION } = require('../config');
 exports.getAds = async (req, res) => {
   const { adSetId } = req.params;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+     const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
@@ -24,7 +24,7 @@ exports.createAd = async (req, res) => {
   const { adSetId } = req.params;
   const { name, creative, status } = req.body;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+     const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }

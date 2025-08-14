@@ -4,7 +4,7 @@ const { FB_API_VERSION } = require('../config');
 exports.getVideoAdInsights = async (req, res) => {
   const { adId } = req.params;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+    const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }

@@ -5,17 +5,18 @@ const adSetController = require('../controllers/adSetController');
 const adController = require('../controllers/adController');
 const videoInsightsController = require('../controllers/videoInsightsController');
 const campaignInsightsController = require('../controllers/campaignInsightsController');
+const authenticateToken = require("../middlewares/authenticate.js");
 const router = express.Router();
 
-router.get('/adaccounts', adAccountController.getAdAccounts);
-router.get('/adaccounts/:accountId', adAccountController.getAdAccountDetails);
-router.get('/adaccounts/:accountId/campaigns', campaignController.getCampaigns);
-router.post('/adaccounts/:accountId/campaigns', campaignController.createCampaign);
-router.get('/campaigns/:campaignId/adsets', adSetController.getAdSets);
-router.get('/adsets/:adSetId/activities', adSetController.getAdSetActivities);
-router.get('/adsets/:adSetId/ads', adController.getAds);
-router.post('/adsets/:adSetId/ads', adController.createAd);
-router.get('/ads/:adId/insights', videoInsightsController.getVideoAdInsights);
-router.get('/campaigns/:campaignId/insights', campaignInsightsController.getCampaignInsights);
+router.get('/adaccounts',authenticateToken, adAccountController.getAdAccounts);
+router.get('/adaccounts/:accountId',authenticateToken, adAccountController.getAdAccountDetails);
+router.get('/adaccounts/:accountId/campaigns',authenticateToken, campaignController.getCampaigns);
+router.post('/adaccounts/:accountId/campaigns',authenticateToken, campaignController.createCampaign);
+router.get('/campaigns/:campaignId/adsets',authenticateToken, adSetController.getAdSets);
+router.get('/adsets/:adSetId/activities', authenticateToken,adSetController.getAdSetActivities);
+router.get('/adsets/:adSetId/ads', authenticateToken,adController.getAds);
+router.post('/adsets/:adSetId/ads', authenticateToken,adController.createAd);
+router.get('/ads/:adId/insights',authenticateToken, videoInsightsController.getVideoAdInsights);
+router.get('/campaigns/:campaignId/insights',authenticateToken, campaignInsightsController.getCampaignInsights);
 
 module.exports = router;

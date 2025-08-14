@@ -2,6 +2,7 @@ const facebookService = require('../services/facebookService');
 const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, OAUTH_REDIRECT_URI, FB_API_VERSION } = require('../config');
 
 exports.login = (req, res) => {
+  console.log('Login Called');
   const authUrl = facebookService.generateAuthUrl({
     id: FACEBOOK_APP_ID,
     redirectUri: OAUTH_REDIRECT_URI,

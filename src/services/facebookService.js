@@ -62,7 +62,7 @@ exports.listAdAccounts = async (accessToken, { apiVersion, fields }) => {
  * @param accountId Ad account ID (e.g., act_123456)
  * @param { apiVersion, fields }
  */
-exports.getAdAccountDetails = async (accountId, { apiVersion, fields }) => {
+exports.getAdAccountDetails = async (accountId, accessToken,{ apiVersion, fields }) => {
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}`, {
     params: {
       access_token: accessToken,
@@ -77,7 +77,7 @@ exports.getAdAccountDetails = async (accountId, { apiVersion, fields }) => {
  * @param accountId Ad account ID (e.g., act_123456)
  * @param { apiVersion, fields }
  */
-exports.getCampaigns = async (accountId, { apiVersion, fields }) => {
+exports.getCampaigns = async (accountId, accessToken,{ apiVersion, fields }) => {
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`, {
     params: {
       access_token: accessToken,
@@ -107,7 +107,7 @@ exports.createCampaign = async (accountId, { apiVersion, name, objective, status
  * @param campaignId Campaign ID
  * @param { apiVersion, fields }
  */
-exports.getAdSets = async (campaignId, { apiVersion, fields }) => {
+exports.getAdSets = async (campaignId, accessToken,{ apiVersion, fields }) => {
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${campaignId}/adsets`, {
     params: {
       access_token: accessToken,
@@ -122,7 +122,7 @@ exports.getAdSets = async (campaignId, { apiVersion, fields }) => {
  * @param adSetId Ad set ID
  * @param { apiVersion, fields, time_range, since, until, limit, after }
  */
-exports.getAdSetActivities = async (adSetId, { apiVersion, fields, time_range, since, until, limit, after }) => {
+exports.getAdSetActivities = async (adSetId, accessToken,{ apiVersion, fields, time_range, since, until, limit, after }) => {
   const params = {
     access_token: accessToken,
     fields: fields ? fields.join(',') : 'event_time,actor_name,translated_event_type'
@@ -196,12 +196,12 @@ exports.getVideoAdInsights = async (adId, { apiVersion, fields, time_range, sinc
  * @param campaignId Campaign ID
  * @param { apiVersion, fields, time_range, since, until }
  */
-exports.getCampaignInsights = async (campaignId, { apiVersion, fields, time_range, since, until }) => {
+exports.getCampaignInsights = async (campaignId,accessToken, { apiVersion, fields, time_range, since, until }) => {
   const defaultFields = [
     'campaign_id', 'adset_id', 'ad_id', 'impressions', 'reach', 'clicks', 'inline_link_clicks',
     'spend', 'actions', 'action_values', 'cost_per_action_type', 'cpc', 'cpm', 'ctr', 'frequency',
-    'bid_amount', 'daily_budget', 'lifetime_budget', 'budget_remaining',
-    'video_views', 'video_30_sec_watched_actions', 'video_avg_time_watched_actions'
+    // 'bid_amount', 'daily_budget', 'lifetime_budget', 'budget_remaining',
+    // 'video_views', 'video_30_sec_watched_actions', 'video_avg_time_watched_actions'
   ];
   const params = {
     access_token: accessToken,
