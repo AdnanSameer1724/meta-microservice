@@ -4,12 +4,12 @@ const { FB_API_VERSION } = require('../config');
 exports.getAdSets = async (req, res) => {
   const { campaignId } = req.params;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+     const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
     const fields = req.query.fields ? req.query.fields.split(',') : ['name', 'id', 'status', 'daily_budget', 'targeting'];
-    const adSets = await facebookService.getAdSets(campaignId, {
+    const adSets = await facebookService.getAdSets(campaignId,accessToken, {
       apiVersion: FB_API_VERSION,
       fields
     });
@@ -23,13 +23,13 @@ exports.getAdSets = async (req, res) => {
 exports.getAdSetActivities = async (req, res) => {
   const { adSetId } = req.params;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+    const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
     const fields = req.query.fields ? req.query.fields.split(',') : ['event_time', 'actor_name', 'translated_event_type'];
     const { time_range, since, until, limit, after } = req.query;
-    const activities = await facebookService.getAdSetActivities(adSetId, {
+    const activities = await facebookService.getAdSetActivities(adSetId,accessToken, {
       apiVersion: FB_API_VERSION,
       fields,
       time_range: time_range ? JSON.parse(time_range) : undefined,

@@ -3,7 +3,8 @@ const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, OAUTH_REDIRECT_URI, FB_API_VERSION
 
 exports.getAdAccounts = async (req, res) => {
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+    const accessToken = req.headers['x-facebook-token'];
+    
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
@@ -19,18 +20,17 @@ exports.getAdAccounts = async (req, res) => {
 };
 
 exports.getAdAccountDetails = async (req, res) => {
-  const { accountId } = req.params;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+     const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
     const fields = req.query.fields ? req.query.fields.split(',') : ['name', 'business_name', 'account_status', 'balance', 'currency'];
-    const details = await facebookService.getAdAccountDetails(`act_${accountId}`, {
+    const details = await facebookService.getAdAccountDetails(`act_${accountId}`,accessToken, {
       apiVersion: FB_API_VERSION,
       fields
     });
-    return res.json(details);
+    return res.json(details);  
   } catch (err) {
     console.error('Failed to fetch ad account details:', err.response?.data || err.message);
     return res.status(500).json({ error: 'failed_to_fetch_ad_account_details' });

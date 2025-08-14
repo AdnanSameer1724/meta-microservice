@@ -4,12 +4,12 @@ const { FB_API_VERSION } = require('../config');
 exports.getCampaignInsights = async (req, res) => {
   const { campaignId } = req.params;
   try {
-    const accessToken = req.headers['authorization']?.split('Bearer ')[1];
+    const accessToken = req.headers['x-facebook-token'];
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
     const { time_range, since, until, fields } = req.query;
-    const insights = await facebookService.getCampaignInsights(campaignId, {
+    const insights = await facebookService.getCampaignInsights(campaignId,accessToken, {
       apiVersion: FB_API_VERSION,
       fields: fields ? fields.split(',') : undefined,
       time_range: time_range ? JSON.parse(time_range) : undefined,
