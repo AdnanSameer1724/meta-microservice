@@ -43,7 +43,7 @@ exports.exchangeToken = async (code, { id, secret, redirectUri, apiVersion }) =>
 };
 
 /**
- * List ad accounts for the authenticated user.
+ * List ad accounts for the enticated user.
  * @param accessToken User access token
  * @param { apiVersion, fields }
  */
