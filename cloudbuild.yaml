@@ -1,0 +1,28 @@
+steps:
+  # Build container image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/meta-auth-service', '.']
+
+  # Push to Google Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/meta-auth-service']
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - meta-auth-service
+      - --image
+      - gcr.io/$PROJECT_ID/meta-auth-service
+      - --platform
+      - managed
+      - --region
+      - us-central1
+      - --allow-unauthenticated
+      - --set-env-vars
+      - FACEBOOK_APP_ID=$FACEBOOK_APP_ID,FACEBOOK_APP_SECRET=$FACEBOOK_APP_SECRET,OAUTH_REDIRECT_URI=$OAUTH_REDIRECT_URI,FB_API_VERSION=$FB_API_VERSION,SECRET_KEY=$SECRET_KEY
+
+images:
+  - gcr.io/$PROJECT_ID/meta-auth-service
