@@ -84,6 +84,7 @@ exports.getCampaigns = async (accountId, accessToken,{ apiVersion, fields }) => 
       fields: fields ? fields.join(',') : 'name,id,status,objective'
     }
   });
+  console.log('--',response);
   return response.data;
 };
 
@@ -197,6 +198,8 @@ exports.getVideoAdInsights = async (adId, { apiVersion, fields, time_range, sinc
  * @param { apiVersion, fields, time_range, since, until }
  */
 exports.getCampaignInsights = async (campaignId,accessToken, { apiVersion, fields, time_range, since, until }) => {
+  console.log('Get compains Called');
+  
   const defaultFields = [
     'campaign_id', 'adset_id', 'ad_id', 'impressions', 'reach', 'clicks', 'inline_link_clicks',
     'spend', 'actions', 'action_values', 'cost_per_action_type', 'cpc', 'cpm', 'ctr', 'frequency',
