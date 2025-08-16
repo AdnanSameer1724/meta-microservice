@@ -5,10 +5,16 @@ const authRoutes = require('./routes/authRoutes');
 const adRoutes = require('./routes/adRoutes');
 const app = express();
 
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || 'http://localhost:8000',
+  credentials: true,
+}));
 app.use(cookieParser());
 
 app.use('/auth/facebook', authRoutes);
 app.use('/ad/facebook', adRoutes);
 
-const port = process.env.PORT || 5000;
-app.listen(port, () => console.log(`Auth service listening on port ${port}`));
+const port = process.env.PORT || 8080;
+app.listen(port, '0.0.0.0', () => {
+  console.log(`Auth service listening on port ${port}`);
+});
