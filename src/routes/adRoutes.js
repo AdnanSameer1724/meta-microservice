@@ -6,6 +6,7 @@ const adController = require('../controllers/adController');
 const videoInsightsController = require('../controllers/videoInsightsController');
 const campaignInsightsController = require('../controllers/campaignInsightsController');
 const authenticateToken = require("../middlewares/authenticate.js");
+const { getVisualInsight } = require('../controllers/getVisualInsight.js');
 const router = express.Router();
 
 router.get('/adaccounts',authenticateToken, adAccountController.getAdAccounts);
@@ -18,5 +19,6 @@ router.get('/adsets/:adSetId/ads', authenticateToken,adController.getAds);
 router.post('/adsets/:adSetId/ads', authenticateToken,adController.createAd);
 router.get('/ads/:adId/insights',authenticateToken, videoInsightsController.getVideoAdInsights);
 router.get('/campaigns/:campaignId/insights',authenticateToken, campaignInsightsController.getCampaignInsights);
+router.get('/campaigns/:accountId/getVisualInsight',authenticateToken, getVisualInsight);
 
 module.exports = router;

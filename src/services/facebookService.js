@@ -62,7 +62,7 @@ exports.listAdAccounts = async (accessToken, { apiVersion, fields }) => {
  * @param accountId Ad account ID (e.g., act_123456)
  * @param { apiVersion, fields }
  */
-exports.getAdAccountDetails = async (accountId, accessToken,{ apiVersion, fields }) => {
+exports.getAdAccountDetails = async (accountId, accessToken, { apiVersion, fields }) => {
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}`, {
     params: {
       access_token: accessToken,
@@ -77,14 +77,14 @@ exports.getAdAccountDetails = async (accountId, accessToken,{ apiVersion, fields
  * @param accountId Ad account ID (e.g., act_123456)
  * @param { apiVersion, fields }
  */
-exports.getCampaigns = async (accountId, accessToken,{ apiVersion, fields }) => {
+exports.getCampaigns = async (accountId, accessToken, { apiVersion, fields }) => {
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`, {
     params: {
       access_token: accessToken,
       fields: fields ? fields.join(',') : 'name,id,status,objective'
     }
   });
-  console.log('--',response);
+  console.log('--', response);
   return response.data;
 };
 
@@ -108,7 +108,7 @@ exports.createCampaign = async (accountId, { apiVersion, name, objective, status
  * @param campaignId Campaign ID
  * @param { apiVersion, fields }
  */
-exports.getAdSets = async (campaignId, accessToken,{ apiVersion, fields }) => {
+exports.getAdSets = async (campaignId, accessToken, { apiVersion, fields }) => {
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${campaignId}/adsets`, {
     params: {
       access_token: accessToken,
@@ -123,7 +123,7 @@ exports.getAdSets = async (campaignId, accessToken,{ apiVersion, fields }) => {
  * @param adSetId Ad set ID
  * @param { apiVersion, fields, time_range, since, until, limit, after }
  */
-exports.getAdSetActivities = async (adSetId, accessToken,{ apiVersion, fields, time_range, since, until, limit, after }) => {
+exports.getAdSetActivities = async (adSetId, accessToken, { apiVersion, fields, time_range, since, until, limit, after }) => {
   const params = {
     access_token: accessToken,
     fields: fields ? fields.join(',') : 'event_time,actor_name,translated_event_type'
@@ -197,9 +197,9 @@ exports.getVideoAdInsights = async (adId, { apiVersion, fields, time_range, sinc
  * @param campaignId Campaign ID
  * @param { apiVersion, fields, time_range, since, until }
  */
-exports.getCampaignInsights = async (campaignId,accessToken, { apiVersion, fields, time_range, since, until }) => {
+exports.getCampaignInsights = async (campaignId, accessToken, { apiVersion, fields, time_range, since, until }) => {
   console.log('Get compains Called');
-  
+
   const defaultFields = [
     'campaign_id', 'adset_id', 'ad_id', 'impressions', 'reach', 'clicks', 'inline_link_clicks',
     'spend', 'actions', 'action_values', 'cost_per_action_type', 'cpc', 'cpm', 'ctr', 'frequency',
@@ -209,7 +209,9 @@ exports.getCampaignInsights = async (campaignId,accessToken, { apiVersion, field
   const params = {
     access_token: accessToken,
     fields: fields ? fields.join(',') : defaultFields.join(','),
-    level: 'campaign'
+    // level: 'campaign'
+    breakdowns: "gender",
+    level: "adset"
   };
   if (time_range) params.time_range = JSON.stringify(time_range);
   else {
@@ -218,5 +220,54 @@ exports.getCampaignInsights = async (campaignId,accessToken, { apiVersion, field
   }
 
   const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${campaignId}/insights`, { params });
+  return response.data;
+};
+
+exports.getInsightsbyAccountId = async (
+  adAccountId,
+  accessToken,
+  { apiVersion, fields, time_range, since, until, breakdowns, level }
+) => {
+  console.log("Get Insights Called with Account Id",adAccountId);
+
+  const defaultFields = [
+    "campaign_id",
+    "adset_id",
+    "ad_id",
+    "impressions",
+    "reach",
+    "clicks",
+    "inline_link_clicks",
+    "spend",
+    "actions",
+    "action_values",
+    "cost_per_action_type",
+    "cpc",
+    "cpm",
+    "ctr",
+    "frequency",
+  ];
+
+  const params = {
+    access_token: accessToken,
+    fields: fields ? fields.join(",") : defaultFields.join(","),
+  };
+
+  if (level) params.level = level;
+  if (breakdowns) params.breakdowns = breakdowns;
+
+  if (time_range) {
+    params.time_range = JSON.stringify(time_range);
+  } else {
+    if (since) params.since = since;
+    if (until) params.until = until;
+  }
+
+  console.log('Parameter are',params);
+  
+  const response = await axios.get(
+    `https://graph.facebook.com/${apiVersion}/${adAccountId}/insights`,
+    { params }
+  );
   return response.data;
 };
