@@ -6,7 +6,7 @@ const adRoutes = require('./routes/adRoutes');
 const app = express();
 
 app.use(cookieParser());
-
+app.use(cors());
 app.use('/auth/facebook', authRoutes);
 app.use('/ad/facebook', adRoutes);
 

@@ -228,7 +228,6 @@ exports.getInsightsbyAccountId = async (
   accessToken,
   { apiVersion, fields, time_range, since, until, breakdowns, level }
 ) => {
-  console.log("Get Insights Called with Account Id",adAccountId);
 
   const defaultFields = [
     "campaign_id",
@@ -263,11 +262,21 @@ exports.getInsightsbyAccountId = async (
     if (until) params.until = until;
   }
 
-  console.log('Parameter are',params);
   
   const response = await axios.get(
     `https://graph.facebook.com/${apiVersion}/${adAccountId}/insights`,
     { params }
   );
+  return response.data;
+};
+
+exports.getAdsetDetails = async (adsetId, accessToken, apiVersion = "v21.0") => {
+  const url = `https://graph.facebook.com/${apiVersion}/${adsetId}`;
+  const params = {
+    fields: "bid_strategy,budget_remaining",
+    access_token: accessToken,
+  };
+
+  const response = await axios.get(url, { params });
   return response.data;
 };
