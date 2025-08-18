@@ -4,12 +4,12 @@ const axios = require('axios');
  * Generate Facebook OAuth URL with valid standard scopes only.
  * @param { id, redirectUri, apiVersion }
  */
-exports.generateAuthUrl = ({ id, redirectUri, apiVersion }) => {
+exports.generateAuthUrl = ({ id, redirectUri, apiVersion, state }) => {
   return `https://www.facebook.com/${apiVersion}/dialog/oauth` +
     `?client_id=${id}` +
     `&redirect_uri=${encodeURIComponent(redirectUri)}` +
     `&scope=public_profile,email,ads_management,business_management` +
-    `&response_type=code`;
+    `&response_type=code&state=${encodeURIComponent(state)}`;
 };
 
 /**
