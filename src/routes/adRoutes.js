@@ -11,7 +11,7 @@ const { getAudienceInsight } = require('../controllers/getAudienceInsight.js');
 const { getProductiveInsightByMS } = require('../controllers/getProductiveInsight.js');
 const router = express.Router();
 
-router.get('/adaccounts',authenticateToken, adAccountController.getAdAccounts);
+router.get('/adaccounts', adAccountController.getAdAccounts);
 router.get('/adaccounts/:accountId',authenticateToken, adAccountController.getAdAccountDetails);
 router.get('/adaccounts/:accountId/campaigns',authenticateToken, campaignController.getCampaigns);
 router.post('/adaccounts/:accountId/campaigns',authenticateToken, campaignController.createCampaign);

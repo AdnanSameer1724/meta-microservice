@@ -3,8 +3,10 @@ const { FB_API_VERSION } = require('../config');
 
 exports.getCampaigns = async (req, res) => {
   const { accountId } = req.params;
+  console.log("accountId in camp:", accountId);
   try {
     const accessToken = req.headers['x-facebook-token'];
+    console.log("accessToken in micro campaign:", accessToken);
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
@@ -13,6 +15,7 @@ exports.getCampaigns = async (req, res) => {
       apiVersion: FB_API_VERSION,
       fields,
     });
+    console.log("campaigns result:", campaigns);
     return res.json(campaigns);
   } catch (err) {
     console.error('Failed to fetch campaigns:', err.response?.data || err.message);
