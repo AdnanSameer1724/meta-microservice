@@ -7,7 +7,7 @@ exports.login = (req, res) => {
     redirectUri: OAUTH_REDIRECT_URI,
     apiVersion: FB_API_VERSION
   });
-  return res.status(200).json({ redirectUrl: authUrl });
+  return res.redirect(authUrl);
 };
 
 exports.callback = async (req, res) => {
