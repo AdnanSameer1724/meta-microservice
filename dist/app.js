@@ -32276,10 +32276,12 @@ var cookieParser = require_cookie_parser();
 var authRoutes = require_authRoutes();
 var adRoutes = require_adRoutes();
 var app = express();
-app.use(cors({
-  origin: process.env.CORS_ORIGIN || "http://localhost:8000",
-  credentials: true
-}));
+console.log("Booting from file:", __filename);
+app.get("/health", (req, res) => {
+  console.log("Health route hit at", (/* @__PURE__ */ new Date()).toISOString());
+  res.status(200).json({ status: "ok", service: "meta-auth-service", ts: (/* @__PURE__ */ new Date()).toISOString() });
+});
+app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:8000", credentials: true }));
 app.use(cookieParser());
 app.use("/auth/facebook", authRoutes);
 app.use("/ad/facebook", adRoutes);
