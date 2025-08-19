@@ -1,15 +1,15 @@
 const axios = require('axios');
 
-/**
- * Generate Facebook OAuth URL with valid standard scopes only.
- * @param { id, redirectUri, apiVersion }
- */
-exports.generateAuthUrl = ({ id, redirectUri, apiVersion, state }) => {
+// /**
+//  * Generate Facebook OAuth URL with valid standard scopes only.
+//  * @param { id, redirectUri, apiVersion }
+//  */
+exports.generateAuthUrl = ({ id, redirectUri, apiVersion }) => {
   return `https://www.facebook.com/${apiVersion}/dialog/oauth` +
     `?client_id=${id}` +
     `&redirect_uri=${encodeURIComponent(redirectUri)}` +
     `&scope=public_profile,email,ads_management,business_management` +
-    `&response_type=code&state=${encodeURIComponent(state)}`;
+    `&response_type=code`;
 };
 
 /**
@@ -78,13 +78,23 @@ exports.getAdAccountDetails = async (accountId, accessToken, { apiVersion, field
  * @param { apiVersion, fields }
  */
 exports.getCampaigns = async (accountId, accessToken, { apiVersion, fields }) => {
-  const response = await axios.get(`https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`, {
-    params: {
-      access_token: accessToken,
-      fields: fields ? fields.join(',') : 'name,id,status,objective'
+  // Always include lifetime_budget
+  const defaultFields = ['name', 'id', 'status', 'objective', 'lifetime_budget'];
+  const finalFields = fields && fields.length > 0
+    ? [...new Set([...fields, 'lifetime_budget'])] // merge and dedupe
+    : defaultFields;
+
+  const response = await axios.get(
+    `https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`,
+    {
+      params: {
+        access_token: accessToken,
+        fields: finalFields.join(',')
+      }
     }
-  });
-  console.log('--', response);
+  );
+
+  console.log('--', response.data);
   return response.data;
 };
 
@@ -262,7 +272,7 @@ exports.getInsightsbyAccountId = async (
     if (until) params.until = until;
   }
 
-  
+
   const response = await axios.get(
     `https://graph.facebook.com/${apiVersion}/${adAccountId}/insights`,
     { params }
