@@ -2,15 +2,16 @@ const facebookService = require('../services/facebookService');
 const { FB_API_VERSION } = require('../config');
 
 exports.getCampaigns = async (req, res) => {
+  console.log('Compain Called');
+  
   const { accountId } = req.params;
   try {
     const accessToken = req.headers['x-facebook-token'];
-
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
-    const fields = req.query.fields ? req.query.fields.split(',') : ['name', 'id', 'status', 'objective'];
-    const campaigns = await facebookService.getCampaigns(`act_${accountId}`,accessToken, {
+    const fields = req.query.fields ? req.query.fields.split(',') : ['name', 'id', 'status', 'objective','lifetime_budget'];
+    const campaigns = await facebookService.getCampaigns(`act_${accountId}`, accessToken, {
       apiVersion: FB_API_VERSION,
       fields,
     });
@@ -32,7 +33,7 @@ exports.createCampaign = async (req, res) => {
     if (!name || !objective) {
       return res.status(400).json({ error: 'missing_required_fields' });
     }
-    const campaign = await facebookService.createCampaign(`act_${accountId}`, {
+    const campaign = await facebookService.createCampaign( `act_${accountId}` , {
       apiVersion: FB_API_VERSION,
       name,
       objective,

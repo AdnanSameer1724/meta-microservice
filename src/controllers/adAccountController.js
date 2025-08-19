@@ -22,6 +22,11 @@ exports.getAdAccounts = async (req, res) => {
 exports.getAdAccountDetails = async (req, res) => {
   try {
      const accessToken = req.headers['x-facebook-token'];
+     const { accountId } = req.params;
+     console.log('Facebook Token is',accessToken);
+     console.log('Account Id is',accountId);
+     
+     
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }

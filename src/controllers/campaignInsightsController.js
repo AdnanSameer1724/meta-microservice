@@ -3,8 +3,11 @@ const { FB_API_VERSION } = require('../config');
 
 exports.getCampaignInsights = async (req, res) => {
   const { campaignId } = req.params;
+  console.log('Comapin insight is',campaignId);
   try {
     const accessToken = req.headers['x-facebook-token'];
+    console.log('Access Token',accessToken);
+    
     if (!accessToken) {
       return res.status(401).json({ error: 'missing_access_token' });
     }
@@ -14,7 +17,7 @@ exports.getCampaignInsights = async (req, res) => {
       fields: fields ? fields.split(',') : undefined,
       time_range: time_range ? JSON.parse(time_range) : undefined,
       since,
-      until
+      until,
     });
 
     // Process insights to calculate VTR and CPV
