@@ -9,6 +9,7 @@ const campaignInsightsController = require('../controllers/campaignInsightsContr
 const { getVisualInsight } = require('../controllers/getVisualInsight.js');
 const { getAudienceInsight } = require('../controllers/getAudienceInsight.js');
 const { getProductiveInsightByMS } = require('../controllers/getProductiveInsight.js');
+const { getCampaignsWithData } = require('../controllers/getCompainsWithData.js');
 const router = express.Router();
 
 router.get('/adaccounts', adAccountController.getAdAccounts);
@@ -20,6 +21,9 @@ router.get('/adsets/:adSetId/activities',adSetController.getAdSetActivities);
 router.get('/adsets/:adSetId/ads',adController.getAds);
 router.post('/adsets/:adSetId/ads',adController.createAd);
 router.get('/ads/:adId/insights', videoInsightsController.getVideoAdInsights);
+
+// Out CustomInsight
+router.get('/adaccounts/:accountId/campaignsWithData', getCampaignsWithData);
 router.get('/campaigns/:campaignId/insights', campaignInsightsController.getCampaignInsights);
 router.get('/campaigns/:accountId/getVisualInsight', getVisualInsight);
 router.get('/campaigns/:accountId/getAudienceInsight', getAudienceInsight);
