@@ -5,10 +5,7 @@ const { FB_API_VERSION } = require("../config");
  * Wrapper: Visual Insights (all in one response)
  */
 exports.getVisualInsight = async (req, res) => {
-  console.log("Get Visual Insight Called");
   const { accountId } = req.params;
-console.log('Account Id is',req.params);
-
   try {
     const accessToken = req.headers["x-facebook-token"];
     console.log('Account Id is',accountId);
