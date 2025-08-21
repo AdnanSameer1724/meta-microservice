@@ -77,13 +77,11 @@ exports.getAdAccountDetails = async (accountId, accessToken, { apiVersion, field
  * @param accountId Ad account ID (e.g., act_123456)
  * @param { apiVersion, fields }
  */
-exports.getCampaigns = async (accountId, accessToken, { apiVersion, fields }) => {
-  // Always include lifetime_budget
-  const defaultFields = ['name', 'id', 'status', 'objective', 'lifetime_budget'];
-  const finalFields = fields && fields.length > 0
-    ? [...new Set([...fields, 'lifetime_budget'])] // merge and dedupe
-    : defaultFields;
 
+exports.getCampaigns = async (accountId, accessToken, { apiVersion, fields }) => {
+  const defaultFields = ['name', 'id', 'status', 'objective', 'spend', 'actions', 'cost_per_action_type'];
+  const finalFields = fields ? fields : defaultFields
+  console.log(' final Fields are', finalFields);
   const response = await axios.get(
     `https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`,
     {
