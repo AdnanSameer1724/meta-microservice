@@ -28561,7 +28561,7 @@ var require_getVisualInsight = __commonJS({
         const formattedCostAnalysis = costAnalysis.data.map((adset) => ({
           adset_name: adset.adset_name,
           cpc: adset.cpc || 0,
-          cpa: adset.cost_per_action_type?.find((a) => a.action_type === "purchase")?.value || 0
+          cpa: adset.cost_per_action_type?.find((a) => a.action_type === "lead")?.value || 0
         }));
         return res.json({
           gender_distribution: gender.data || [],
