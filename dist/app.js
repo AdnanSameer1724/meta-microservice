@@ -27647,8 +27647,9 @@ var require_facebookService = __commonJS({
       return response.data;
     };
     exports2.getCampaigns = async (accountId, accessToken2, { apiVersion, fields }) => {
-      const defaultFields = ["name", "id", "status", "objective", "lifetime_budget"];
-      const finalFields = fields && fields.length > 0 ? [.../* @__PURE__ */ new Set([...fields, "lifetime_budget"])] : defaultFields;
+      const defaultFields = ["name", "id", "status", "objective", "spend", "actions", "cost_per_action_type"];
+      const finalFields = fields ? fields : defaultFields;
+      console.log(" final Fields are", finalFields);
       const response = await axios.get(
         `https://graph.facebook.com/${apiVersion}/${accountId}/campaigns`,
         {
@@ -28279,14 +28280,14 @@ var require_campaignController = __commonJS({
     var facebookService = require_facebookService();
     var { FB_API_VERSION } = require_config();
     exports2.getCampaigns = async (req, res) => {
-      console.log("Compain Called");
       const { accountId } = req.params;
       try {
         const accessToken2 = req.headers["x-facebook-token"];
         if (!accessToken2) {
           return res.status(401).json({ error: "missing_access_token" });
         }
-        const fields = req.query.fields ? req.query.fields.split(",") : ["name", "id", "status", "objective", "lifetime_budget"];
+        console.log("req.query.fields ", req.query.fields);
+        const fields = req.query.fields ? req.query.fields.split(",") : ["name", "id", "status", "objective", "spend", "actions", "cost_per_action_type"];
         const campaigns = await facebookService.getCampaigns(`act_${accountId}`, accessToken2, {
           apiVersion: FB_API_VERSION,
           fields
@@ -28522,9 +28523,7 @@ var require_getVisualInsight = __commonJS({
     var facebookService = require_facebookService();
     var { FB_API_VERSION } = require_config();
     exports2.getVisualInsight = async (req, res) => {
-      console.log("Get Visual Insight Called");
       const { accountId } = req.params;
-      console.log("Account Id is", req.params);
       try {
         const accessToken2 = req.headers["x-facebook-token"];
         console.log("Account Id is", accountId);
@@ -28700,6 +28699,72 @@ var require_getProductiveInsight = __commonJS({
   }
 });
 
+// src/controllers/getCompainsWithData.js
+var require_getCompainsWithData = __commonJS({
+  "src/controllers/getCompainsWithData.js"(exports2) {
+    var axios = require_axios();
+    var { FB_API_VERSION } = require_config();
+    exports2.getCampaignsWithData = async (req, res) => {
+      const { accountId } = req.params;
+      try {
+        const accessToken2 = req.headers["x-facebook-token"];
+        if (!accessToken2) {
+          return res.status(401).json({ error: "missing_access_token" });
+        }
+        const insightsRes = await axios.get(
+          `https://graph.facebook.com/${FB_API_VERSION}/act_${accountId}/insights`,
+          {
+            params: {
+              access_token: accessToken2,
+              fields: "campaign_id,campaign_name,spend,actions,cost_per_action_type",
+              level: "campaign",
+              time_range: JSON.stringify({
+                since: "2025-08-01",
+                until: "2025-08-19"
+              })
+            }
+          }
+        );
+        const campaignsInsights = insightsRes.data.data || [];
+        const campaignsMetaRes = await axios.get(
+          `https://graph.facebook.com/${FB_API_VERSION}/act_${accountId}/campaigns`,
+          {
+            params: {
+              access_token: accessToken2,
+              fields: "id,name,objective,status"
+            }
+          }
+        );
+        const campaignsMeta = campaignsMetaRes.data.data || [];
+        const mergedCampaigns = campaignsMeta.map((meta) => {
+          const insight = campaignsInsights.find(
+            (c) => c.campaign_id === meta.id
+          );
+          const leadActions = (insight?.actions || []).filter((a) => a.action_type === "lead").map((a) => ({
+            action_type: a.action_type,
+            value: a.value
+          })) || [];
+          return {
+            campaign_id: meta.id,
+            campaign_name: meta.name,
+            objective: meta.objective || null,
+            status: meta.status || null,
+            spend: insight?.spend || "0.00",
+            leads: leadActions.length > 0 ? leadActions : [{ action_type: "lead", value: "0" }]
+          };
+        });
+        return res.json({ data: mergedCampaigns });
+      } catch (err) {
+        console.error(
+          "Failed to fetch campaigns:",
+          err.response?.data || err.message
+        );
+        return res.status(500).json({ error: "failed_to_fetch_campaigns" });
+      }
+    };
+  }
+});
+
 // src/routes/adRoutes.js
 var require_adRoutes = __commonJS({
   "src/routes/adRoutes.js"(exports2, module2) {
@@ -28713,6 +28778,7 @@ var require_adRoutes = __commonJS({
     var { getVisualInsight } = require_getVisualInsight();
     var { getAudienceInsight } = require_getAudienceInsight();
     var { getProductiveInsightByMS } = require_getProductiveInsight();
+    var { getCampaignsWithData } = require_getCompainsWithData();
     var router = express2.Router();
     router.get("/adaccounts", adAccountController.getAdAccounts);
     router.get("/adaccounts/:accountId", adAccountController.getAdAccountDetails);
@@ -28723,6 +28789,7 @@ var require_adRoutes = __commonJS({
     router.get("/adsets/:adSetId/ads", adController.getAds);
     router.post("/adsets/:adSetId/ads", adController.createAd);
     router.get("/ads/:adId/insights", videoInsightsController.getVideoAdInsights);
+    router.get("/adaccounts/:accountId/campaignsWithData", getCampaignsWithData);
     router.get("/campaigns/:campaignId/insights", campaignInsightsController.getCampaignInsights);
     router.get("/campaigns/:accountId/getVisualInsight", getVisualInsight);
     router.get("/campaigns/:accountId/getAudienceInsight", getAudienceInsight);
