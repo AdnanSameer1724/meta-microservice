@@ -50,7 +50,7 @@ exports.getVisualInsight = async (req, res) => {
       adset_name: adset.adset_name,
       cpc: adset.cpc || 0,
       cpa:
-        adset.cost_per_action_type?.find((a) => a.action_type === "purchase")
+        adset.cost_per_action_type?.find((a) => a.action_type === "lead")
           ?.value || 0,
     }));
 
