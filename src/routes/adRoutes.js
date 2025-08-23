@@ -11,6 +11,10 @@ const { getAudienceInsight } = require('../controllers/getAudienceInsight.js');
 const { getProductiveInsightByMS } = require('../controllers/getProductiveInsight.js');
 const { getCampaignsWithData } = require('../controllers/getCompainsWithData.js');
 const getCreativeByAccount = require('../controllers/getCreativeByAccount.js');
+const getInsightsByAd = require('../controllers/getInsightsByAd.js');
+const getInsightsByGeo = require('../controllers/getInsightsByGeo.js');
+const getInsightsByGender = require('../controllers/getInsightsByGender.js');
+const getInsightsByCost = require('../controllers/getInsightsByCost.js');
 const router = express.Router();
 
 router.get('/adaccounts', adAccountController.getAdAccounts);
@@ -32,5 +36,9 @@ router.get('/campaigns/:accountId/getProductiveInsight', getProductiveInsightByM
 
 // New EndPoints for Creative Insight
 router.get('/getCreativeByAccount/:accountId', getCreativeByAccount);
+router.get('/getInsightsByAd/:adId', getInsightsByAd);
+router.get('/getInsightsByGeo/:adId', getInsightsByGeo);
+router.get('/getInsightsByGender/:adId', getInsightsByGender);
+router.get('/getInsightsByCost/:adId', getInsightsByCost);
 
 module.exports = router;
