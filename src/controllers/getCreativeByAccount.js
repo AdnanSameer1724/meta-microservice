@@ -1,6 +1,7 @@
 const axios = require("axios");
 
 const getCreativeByAccount = async (req, res) => {
+
   const { accountId } = req.params;
   const fbToken = req.headers["x-facebook-token"];
   const conversionEvent = req.query.conversionEvent || "lead";
@@ -13,7 +14,6 @@ const getCreativeByAccount = async (req, res) => {
     let allAds = [];
     let nextUrl = `https://graph.facebook.com/v19.0/act_${accountId}/insights`;
 
-    // paginate through all ads at ad level
     while (nextUrl) {
       const insightsRes = await axios.get(nextUrl, {
         params: {
@@ -24,6 +24,7 @@ const getCreativeByAccount = async (req, res) => {
             "impressions,clicks,spend,actions,action_values,inline_link_clicks," +
             "cpm,ctr,unique_clicks,date_start,date_stop",
           date_preset: "last_30d",
+          breakdowns: "device_platform",
         },
       });
 
@@ -66,32 +67,20 @@ const getCreativeByAccount = async (req, res) => {
             console.warn(`Failed to fetch creative for ad ${insight.ad_id}`);
           }
 
-          // Map action_values for ROI
-          const actionValuesMap = {};
-          if (insight.action_values) {
-            insight.action_values.forEach((a) => {
-              actionValuesMap[a.action_type] = Number(a.value || 0);
-            });
-          }
-
-          // Calculate spend & ROI
-          const spend = Number(insight.spend || 0);
-          const roiD1 = spend
-            ? (actionValuesMap[conversionEvent] || 0) / spend
-            : 0;
-
-          // Calculate CVR
+          // conversions
           let conversions = 0;
           if (insight.actions) {
             insight.actions.forEach((a) => {
-              if (a.action_type === conversionEvent) {
+              if (a.action_type.toLowerCase() === conversionEvent.toLowerCase()) {
                 conversions += Number(a.value || 0);
               }
             });
           }
-
           const clicks = Number(insight.clicks || 0);
           const cvr = clicks ? (conversions / clicks) * 100 : 0;
+
+          const spend = Number(insight.spend || 0);
+          const roiD1 = spend ? conversions / spend : 0;
 
           return {
             adId: insight.ad_id,
@@ -102,16 +91,12 @@ const getCreativeByAccount = async (req, res) => {
             adSetName: insight.adset_name,
             creative: creativeUrl,
             creativeType: creativeType,
+            device: insight.device_platform || "UNKNOWN", // 👈 device/OS info
             roiD1: roiD1.toFixed(2),
-            roiD7: roiD1.toFixed(2),
+            roiD7: 0,
             ctr: Number(insight.ctr || 0).toFixed(2),
             cvr: cvr.toFixed(2),
             spend: spend.toFixed(2),
-            impressions: Number(insight.impressions || 0),
-            clicks: clicks,
-            inlineLinkClicks: Number(insight.inline_link_clicks || 0),
-            cpm: Number(insight.cpm || 0).toFixed(2),
-            uniqueClicks: Number(insight.unique_clicks || 0),
             dateStart: insight.date_start,
             dateStop: insight.date_stop,
           };
