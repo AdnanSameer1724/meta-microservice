@@ -2,7 +2,6 @@ const facebookService = require("../services/facebookService");
 const { FB_API_VERSION } = require("../config");
 
 exports.getProductiveInsightByMS = async (req, res) => {
-  console.log('Productive Insight called');
   const { accountId, adsetId } = req.params;
   try {
     const accessToken = req.headers["x-facebook-token"];

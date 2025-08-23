@@ -28649,7 +28649,6 @@ var require_getProductiveInsight = __commonJS({
     var facebookService = require_facebookService();
     var { FB_API_VERSION } = require_config();
     exports2.getProductiveInsightByMS = async (req, res) => {
-      console.log("Productive Insight called");
       const { accountId, adsetId } = req.params;
       try {
         const accessToken2 = req.headers["x-facebook-token"];
