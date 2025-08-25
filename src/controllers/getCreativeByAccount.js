@@ -165,6 +165,7 @@ const getCreativeByAccount = async (req, res) => {
         };
       })
     );
+    
     console.log(adsWithMetrics);
     return res.json(adsWithMetrics);
   } catch (error) {
