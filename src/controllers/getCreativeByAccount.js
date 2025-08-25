@@ -118,6 +118,7 @@ const getCreativeByAccount = async (req, res) => {
         };
       })
     );
+    console.log('Ads With Metrics...',adsWithMetrics);
     return res.json(adsWithMetrics);
   } catch (error) {
     console.error("Facebook API error:", error.response?.data || error.message);
