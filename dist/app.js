@@ -28764,6 +28764,364 @@ var require_getCompainsWithData = __commonJS({
   }
 });
 
+// src/controllers/getCreativeByAccount.js
+var require_getCreativeByAccount = __commonJS({
+  "src/controllers/getCreativeByAccount.js"(exports2, module2) {
+    var axios = require_axios();
+    var getCreativeByAccount = async (req, res) => {
+      const { accountId } = req.params;
+      const fbToken = req.headers["x-facebook-token"];
+      const conversionEvent = req.query.conversionEvent || "lead";
+      if (!accountId || !fbToken) {
+        return res.status(400).json({ error: "Missing accountId or token" });
+      }
+      try {
+        let allInsights = [];
+        let nextUrl = `https://graph.facebook.com/v19.0/act_${accountId}/insights`;
+        while (nextUrl) {
+          const insightsRes = await axios.get(nextUrl, {
+            params: {
+              access_token: fbToken,
+              level: "ad",
+              fields: "ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,impressions,clicks,spend,actions,action_values,inline_link_clicks,cpm,ctr,unique_clicks,date_start,date_stop",
+              date_preset: "last_30d",
+              breakdowns: "device_platform"
+            }
+          });
+          allInsights = allInsights.concat(insightsRes.data.data || []);
+          nextUrl = insightsRes.data.paging?.next || null;
+        }
+        const adsWithMetrics = await Promise.all(
+          allInsights.map(async (insight) => {
+            let creative = "No creative found";
+            let creativeType = "UNKNOWN";
+            let hook = "N/A";
+            let cta = "N/A";
+            let body = "N/A";
+            let thumbnailUrl = null;
+            try {
+              const adCreativeRes = await axios.get(
+                `https://graph.facebook.com/v19.0/${insight.ad_id}`,
+                {
+                  params: {
+                    access_token: fbToken,
+                    fields: "creative{object_story_spec,asset_feed_spec,thumbnail_url}"
+                  }
+                }
+              );
+              const creativeData = adCreativeRes.data.creative;
+              if (creativeData) {
+                thumbnailUrl = creativeData.thumbnail_url || null;
+                const storySpec = creativeData.object_story_spec;
+                if (storySpec) {
+                  hook = storySpec.link_data?.name || storySpec.video_data?.title || "N/A";
+                  body = storySpec.link_data?.message || storySpec.video_data?.call_to_action?.value?.link_caption || "N/A";
+                  cta = storySpec.link_data?.call_to_action?.type || storySpec.video_data?.call_to_action?.type || "N/A";
+                  if (storySpec.video_data) creativeType = "VIDEO";
+                  else if (storySpec.link_data) creativeType = "IMAGE/LINK";
+                  else if (storySpec.photo_data) creativeType = "PHOTO";
+                  else if (storySpec.carousel_data) creativeType = "CAROUSEL";
+                }
+                if (creativeData.asset_feed_spec) {
+                  creativeType = "DYNAMIC";
+                  const headlines = creativeData.asset_feed_spec.titles?.map((t) => t.text) || [];
+                  const bodies = creativeData.asset_feed_spec.bodies?.map((b) => b.text) || [];
+                  const ctas = creativeData.asset_feed_spec.call_to_actions?.map((c) => c.value?.link_caption) || [];
+                  hook = headlines.join(" | ");
+                  body = bodies.join(" | ");
+                  cta = ctas.join(" | ");
+                }
+                creative = JSON.stringify(creativeData);
+              }
+            } catch (e) {
+              console.warn(`Failed to fetch creative for ad ${insight.ad_id}`);
+            }
+            let conversions = 0;
+            if (insight.actions) {
+              insight.actions.forEach((a) => {
+                if (a.action_type.toLowerCase() === conversionEvent.toLowerCase()) {
+                  conversions += Number(a.value || 0);
+                }
+              });
+            }
+            const clicks = Number(insight.clicks || 0);
+            const cvr = clicks ? conversions / clicks * 100 : 0;
+            return {
+              adId: insight.ad_id,
+              adSetId: insight.adset_id,
+              campaignId: insight.campaign_id,
+              adName: insight.ad_name,
+              campaignName: insight.campaign_name,
+              adSetName: insight.adset_name,
+              // creative,
+              creativeType,
+              hook,
+              cta,
+              body,
+              thumbnailUrl,
+              device: insight.device_platform || "UNKNOWN",
+              ctr: Number(insight.ctr || 0).toFixed(2),
+              cvr: Number(cvr || 0).toFixed(2),
+              spend: Number(insight.spend || 0),
+              dateStart: insight.date_start,
+              dateStop: insight.date_stop
+            };
+          })
+        );
+        console.log("Ads With Metrics...", adsWithMetrics);
+        return res.json(adsWithMetrics);
+      } catch (error) {
+        console.error("Facebook API error:", error.response?.data || error.message);
+        return res.status(500).json({
+          error: error.response?.data?.error?.message || error.message
+        });
+      }
+    };
+    module2.exports = getCreativeByAccount;
+  }
+});
+
+// src/controllers/getInsightsByAd.js
+var require_getInsightsByAd = __commonJS({
+  "src/controllers/getInsightsByAd.js"(exports2, module2) {
+    var axios = require_axios();
+    var getInsightsByAd = async (req, res) => {
+      console.log("In meta insights");
+      const { adId } = req.params;
+      const fbToken = req.headers["x-facebook-token"];
+      const conversionEvent = req.query.conversionEvent || "purchase";
+      if (!adId || !fbToken) {
+        return res.status(400).json({ error: "Missing adId or token" });
+      }
+      try {
+        let allInsights = [];
+        let nextUrl = `https://graph.facebook.com/v22.0/${adId}/insights`;
+        while (nextUrl) {
+          const insightsRes = await axios.get(nextUrl, {
+            params: {
+              access_token: fbToken,
+              fields: "spend,impressions,clicks,actions,action_values,date_start,date_stop",
+              breakdowns: "publisher_platform",
+              date_preset: "last_30d"
+            }
+          });
+          const data = insightsRes.data.data || [];
+          const insightsWithMetrics = data.map((insight) => {
+            const actionValuesMap = {};
+            if (insight.action_values) {
+              insight.action_values.forEach((a) => {
+                actionValuesMap[a.action_type] = Number(a.value || 0);
+              });
+            }
+            const revenue = actionValuesMap[conversionEvent] || 0;
+            const spend = Number(insight.spend || 0);
+            const roi = spend ? (revenue - spend) / spend * 100 : 0;
+            let conversions = 0;
+            if (insight.actions) {
+              insight.actions.forEach((a) => {
+                if (a.action_type === conversionEvent) {
+                  conversions += Number(a.value || 0);
+                }
+              });
+            }
+            const clicks = Number(insight.clicks || 0);
+            const cpl = conversions > 0 ? spend / conversions : null;
+            const cpc = clicks > 0 ? spend / clicks : null;
+            const cvr = clicks > 0 ? conversions / clicks * 100 : 0;
+            return {
+              publisherPlatform: insight.publisher_platform,
+              spend: spend.toFixed(2),
+              impressions: Number(insight.impressions || 0),
+              clicks,
+              conversions,
+              revenue: revenue.toFixed(2),
+              roi: roi.toFixed(2),
+              cpl: cpl ? cpl.toFixed(2) : null,
+              cpc: cpc ? cpc.toFixed(2) : null,
+              cvr: cvr.toFixed(2),
+              dateStart: insight.date_start,
+              dateStop: insight.date_stop
+            };
+          });
+          allInsights = allInsights.concat(insightsWithMetrics);
+          nextUrl = insightsRes.data.paging?.next || null;
+        }
+        return res.json(allInsights);
+      } catch (error) {
+        console.error("Facebook Insights API error:", error.response?.data || error.message);
+        return res.status(500).json({
+          error: error.response?.data?.error?.message || error.message
+        });
+      }
+    };
+    module2.exports = getInsightsByAd;
+  }
+});
+
+// src/controllers/getInsightsByGeo.js
+var require_getInsightsByGeo = __commonJS({
+  "src/controllers/getInsightsByGeo.js"(exports2, module2) {
+    var axios = require_axios();
+    var getInsightsByGeo = async (req, res) => {
+      console.log("In geo insights");
+      console.log("req.headers", req.headers);
+      const { adId } = req.params;
+      const { fbToken } = req.query;
+      const { filterType } = req.query || "country";
+      const conversionEvent = req.query.conversionEvent || "purchase";
+      if (!adId || !fbToken) {
+        return res.status(400).json({ error: "Missing adId or token" });
+      }
+      const breakdownMap = {
+        country: "country",
+        state: "region"
+      };
+      const breakdown = breakdownMap[filterType];
+      if (!breakdown) {
+        return res.status(400).json({ error: "Invalid filterType" });
+      }
+      try {
+        let allInsights = [];
+        let nextUrl = `https://graph.facebook.com/v22.0/${adId}/insights`;
+        console.log("fbToken:", fbToken);
+        while (nextUrl) {
+          const insightsRes = await axios.get(nextUrl, {
+            params: {
+              access_token: fbToken,
+              fields: "spend,impressions,clicks,actions,action_values,date_start,date_stop",
+              breakdowns: breakdown,
+              date_preset: "last_30d"
+            }
+          });
+          const data = insightsRes.data.data || [];
+          const insightsWithMetrics = data.map((insight) => {
+            const actionValuesMap = {};
+            if (insight.action_values) {
+              insight.action_values.forEach((a) => {
+                actionValuesMap[a.action_type] = Number(a.value || 0);
+              });
+            }
+            const revenue = actionValuesMap[conversionEvent] || 0;
+            const spend = Number(insight.spend || 0);
+            const roi = spend ? (revenue - spend) / spend * 100 : 0;
+            let conversions = 0;
+            if (insight.actions) {
+              insight.actions.forEach((a) => {
+                if (a.action_type === conversionEvent) {
+                  conversions += Number(a.value || 0);
+                }
+              });
+            }
+            const clicks = Number(insight.clicks || 0);
+            const cpl = conversions > 0 ? spend / conversions : null;
+            const cpc = clicks > 0 ? spend / clicks : null;
+            const cvr = clicks > 0 ? conversions / clicks * 100 : 0;
+            return {
+              breakdownValue: insight[breakdown],
+              spend: spend.toFixed(2),
+              impressions: Number(insight.impressions || 0),
+              clicks,
+              conversions,
+              revenue: revenue.toFixed(2),
+              roi: roi.toFixed(2),
+              cpl: cpl ? cpl.toFixed(2) : null,
+              cpc: cpc ? cpc.toFixed(2) : null,
+              cvr: cvr.toFixed(2),
+              dateStart: insight.date_start,
+              dateStop: insight.date_stop
+            };
+          });
+          allInsights = allInsights.concat(insightsWithMetrics);
+          nextUrl = insightsRes.data.paging?.next || null;
+        }
+        return res.json({
+          adId,
+          filterType,
+          insights: allInsights
+        });
+      } catch (error) {
+        console.error("Facebook Geo Insights API error:", error.response?.data || error.message);
+        return res.status(500).json({
+          error: error.response?.data?.error?.message || error.message
+        });
+      }
+    };
+    module2.exports = getInsightsByGeo;
+  }
+});
+
+// src/controllers/getInsightsByGender.js
+var require_getInsightsByGender = __commonJS({
+  "src/controllers/getInsightsByGender.js"(exports2, module2) {
+    var axios = require_axios();
+    var getInsightsByGender = async (req, res) => {
+      const { adId } = req.params;
+      const fbToken = req.headers["x-facebook-token"];
+      const breakdown = "gender";
+      try {
+        const response = await axios.get(
+          `https://graph.facebook.com/v22.0/${adId}/insights`,
+          {
+            params: {
+              access_token: fbToken,
+              level: "ad",
+              fields: "impressions,clicks,spend",
+              breakdowns: breakdown
+            }
+          }
+        );
+        res.json(response.data);
+      } catch (err) {
+        console.error("Error fetching gender insights:", err.response?.data || err.message);
+        res.status(500).json({ error: "Failed to fetch gender insights" });
+      }
+    };
+    module2.exports = getInsightsByGender;
+  }
+});
+
+// src/controllers/getInsightsByCost.js
+var require_getInsightsByCost = __commonJS({
+  "src/controllers/getInsightsByCost.js"(exports2, module2) {
+    var axios = require_axios();
+    var getInsightsByCost = async (req, res) => {
+      const { adId } = req.params;
+      const fbToken = req.headers["x-facebook-token"];
+      const { timeRange } = req.query;
+      const timeRangeMap = {
+        "24h": { since: new Date(Date.now() - 24 * 60 * 60 * 1e3), until: /* @__PURE__ */ new Date() },
+        "7d": { since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1e3), until: /* @__PURE__ */ new Date() },
+        "1m": { since: new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3), until: /* @__PURE__ */ new Date() },
+        "3m": { since: new Date(Date.now() - 90 * 24 * 60 * 60 * 1e3), until: /* @__PURE__ */ new Date() }
+      };
+      const range = timeRangeMap[timeRange] || timeRangeMap["24h"];
+      try {
+        const response = await axios.get(
+          `https://graph.facebook.com/v22.0/${adId}/insights`,
+          {
+            params: {
+              access_token: fbToken,
+              level: "ad",
+              fields: "date_start,date_stop,cpc,cpm,cpp,actions,action_values,spend,clicks",
+              time_range: JSON.stringify({
+                since: range.since.toISOString().split("T")[0],
+                until: range.until.toISOString().split("T")[0]
+              }),
+              time_increment: 1
+              // force daily breakdown
+            }
+          }
+        );
+        res.json(response.data);
+      } catch (err) {
+        console.error("Error fetching cost insights:", err.response?.data || err.message);
+        res.status(500).json({ error: "Failed to fetch cost insights" });
+      }
+    };
+    module2.exports = getInsightsByCost;
+  }
+});
+
 // src/routes/adRoutes.js
 var require_adRoutes = __commonJS({
   "src/routes/adRoutes.js"(exports2, module2) {
@@ -28778,6 +29136,11 @@ var require_adRoutes = __commonJS({
     var { getAudienceInsight } = require_getAudienceInsight();
     var { getProductiveInsightByMS } = require_getProductiveInsight();
     var { getCampaignsWithData } = require_getCompainsWithData();
+    var getCreativeByAccount = require_getCreativeByAccount();
+    var getInsightsByAd = require_getInsightsByAd();
+    var getInsightsByGeo = require_getInsightsByGeo();
+    var getInsightsByGender = require_getInsightsByGender();
+    var getInsightsByCost = require_getInsightsByCost();
     var router = express2.Router();
     router.get("/adaccounts", adAccountController.getAdAccounts);
     router.get("/adaccounts/:accountId", adAccountController.getAdAccountDetails);
@@ -28793,6 +29156,11 @@ var require_adRoutes = __commonJS({
     router.get("/campaigns/:accountId/getVisualInsight", getVisualInsight);
     router.get("/campaigns/:accountId/getAudienceInsight", getAudienceInsight);
     router.get("/campaigns/:accountId/getProductiveInsight", getProductiveInsightByMS);
+    router.get("/getCreativeByAccount/:accountId", getCreativeByAccount);
+    router.get("/getInsightsByAd/:adId", getInsightsByAd);
+    router.get("/getInsightsByGeo/:adId", getInsightsByGeo);
+    router.get("/getInsightsByGender/:adId", getInsightsByGender);
+    router.get("/getInsightsByCost/:adId", getInsightsByCost);
     module2.exports = router;
   }
 });
