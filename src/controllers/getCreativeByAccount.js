@@ -84,6 +84,7 @@ const getCreativeByAccount = async (req, res) => {
                   storySpec.link_data?.call_to_action?.type ||
                   "N/A";
                 hook = title;
+                
               } else if (storySpec.photo_data) {
                 creativeType = "PHOTO";
                 title = storySpec.photo_data.caption || "Photo Ad";
