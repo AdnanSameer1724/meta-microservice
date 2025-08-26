@@ -28793,45 +28793,68 @@ var require_getCreativeByAccount = __commonJS({
         }
         const adsWithMetrics = await Promise.all(
           allInsights.map(async (insight) => {
-            let creative = "No creative found";
+            let creativeId = "N/A";
+            let creativeName = "N/A";
             let creativeType = "UNKNOWN";
             let hook = "N/A";
             let cta = "N/A";
             let body = "N/A";
             let thumbnailUrl = null;
+            let title = "N/A";
             try {
               const adCreativeRes = await axios.get(
                 `https://graph.facebook.com/v19.0/${insight.ad_id}`,
                 {
                   params: {
                     access_token: fbToken,
-                    fields: "creative{object_story_spec,asset_feed_spec,thumbnail_url}"
+                    fields: "creative{id,name,thumbnail_url,object_story_spec{video_data,link_data,photo_data,carousel_data},asset_feed_spec{titles,bodies,descriptions,call_to_actions}}"
                   }
                 }
               );
               const creativeData = adCreativeRes.data.creative;
               if (creativeData) {
+                creativeId = creativeData.id || "N/A";
+                creativeName = creativeData.name || "N/A";
                 thumbnailUrl = creativeData.thumbnail_url || null;
                 const storySpec = creativeData.object_story_spec;
+                const assetFeed = creativeData.asset_feed_spec;
                 if (storySpec) {
-                  hook = storySpec.link_data?.name || storySpec.video_data?.title || "N/A";
-                  body = storySpec.link_data?.message || storySpec.video_data?.call_to_action?.value?.link_caption || "N/A";
-                  cta = storySpec.link_data?.call_to_action?.type || storySpec.video_data?.call_to_action?.type || "N/A";
-                  if (storySpec.video_data) creativeType = "VIDEO";
-                  else if (storySpec.link_data) creativeType = "IMAGE/LINK";
-                  else if (storySpec.photo_data) creativeType = "PHOTO";
-                  else if (storySpec.carousel_data) creativeType = "CAROUSEL";
+                  if (storySpec.video_data) {
+                    creativeType = "VIDEO";
+                    title = storySpec.video_data.title || "Video Ad";
+                    body = storySpec.video_data.message || "N/A";
+                    cta = storySpec.video_data?.call_to_action?.type || "N/A";
+                    hook = title;
+                  } else if (storySpec.link_data) {
+                    creativeType = "IMAGE/LINK";
+                    title = storySpec.link_data.name || "Link Ad";
+                    body = storySpec.link_data.message || "N/A";
+                    cta = storySpec.link_data?.call_to_action?.type || "N/A";
+                    hook = title;
+                  } else if (storySpec.photo_data) {
+                    creativeType = "PHOTO";
+                    title = storySpec.photo_data.caption || "Photo Ad";
+                    hook = title;
+                  } else if (storySpec.carousel_data) {
+                    creativeType = "CAROUSEL";
+                    title = "Carousel Ad";
+                    hook = storySpec.carousel_data.children?.map((c) => c.link || "").join(" | ") || "N/A";
+                  }
                 }
-                if (creativeData.asset_feed_spec) {
+                if (assetFeed) {
                   creativeType = "DYNAMIC";
-                  const headlines = creativeData.asset_feed_spec.titles?.map((t) => t.text) || [];
-                  const bodies = creativeData.asset_feed_spec.bodies?.map((b) => b.text) || [];
-                  const ctas = creativeData.asset_feed_spec.call_to_actions?.map((c) => c.value?.link_caption) || [];
-                  hook = headlines.join(" | ");
-                  body = bodies.join(" | ");
-                  cta = ctas.join(" | ");
+                  const headlines = assetFeed.titles?.map((t) => t.text).filter(Boolean) || [];
+                  const bodies = assetFeed.bodies?.map((b) => b.text).filter(Boolean) || [];
+                  const desc = assetFeed.descriptions?.map((d) => d.text).filter(Boolean) || [];
+                  const ctas = assetFeed.call_to_actions?.map((c) => c.value?.link_caption || c.value?.type).filter(Boolean) || [];
+                  title = headlines[0] || desc[0] || "Dynamic Ad";
+                  hook = headlines.join(" | ") || "Dynamic Creative";
+                  body = bodies.join(" | ") || desc.join(" | ") || "Dynamic Creative";
+                  cta = ctas.join(" | ") || "Dynamic CTA";
+                  if (creativeName.includes("{{")) {
+                    creativeName = title;
+                  }
                 }
-                creative = JSON.stringify(creativeData);
               }
             } catch (e) {
               console.warn(`Failed to fetch creative for ad ${insight.ad_id}`);
@@ -28853,7 +28876,9 @@ var require_getCreativeByAccount = __commonJS({
               adName: insight.ad_name,
               campaignName: insight.campaign_name,
               adSetName: insight.adset_name,
-              // creative,
+              creativeId,
+              creativeName,
+              title,
               creativeType,
               hook,
               cta,
@@ -28868,7 +28893,7 @@ var require_getCreativeByAccount = __commonJS({
             };
           })
         );
-        console.log("Ads With Metrics...", adsWithMetrics);
+        console.log(adsWithMetrics);
         return res.json(adsWithMetrics);
       } catch (error) {
         console.error("Facebook API error:", error.response?.data || error.message);
