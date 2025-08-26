@@ -28768,6 +28768,22 @@ var require_getCompainsWithData = __commonJS({
 var require_getCreativeByAccount = __commonJS({
   "src/controllers/getCreativeByAccount.js"(exports2, module2) {
     var axios = require_axios();
+    var BATCH_SIZE = 50;
+    var batchFetch = async (ids, fbToken, fields) => {
+      let results = [];
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        const batchIds = ids.slice(i, i + BATCH_SIZE);
+        const res = await axios.get(`https://graph.facebook.com/v19.0/`, {
+          params: {
+            access_token: fbToken,
+            ids: batchIds.join(","),
+            fields
+          }
+        });
+        results.push(...Object.values(res.data));
+      }
+      return results;
+    };
     var getCreativeByAccount = async (req, res) => {
       const { accountId } = req.params;
       const fbToken = req.headers["x-facebook-token"];
@@ -28791,109 +28807,102 @@ var require_getCreativeByAccount = __commonJS({
           allInsights = allInsights.concat(insightsRes.data.data || []);
           nextUrl = insightsRes.data.paging?.next || null;
         }
-        const adsWithMetrics = await Promise.all(
-          allInsights.map(async (insight) => {
-            let creativeId = "N/A";
-            let creativeName = "N/A";
-            let creativeType = "UNKNOWN";
-            let hook = "N/A";
-            let cta = "N/A";
-            let body = "N/A";
-            let thumbnailUrl = null;
-            let title = "N/A";
-            try {
-              const adCreativeRes = await axios.get(
-                `https://graph.facebook.com/v19.0/${insight.ad_id}`,
-                {
-                  params: {
-                    access_token: fbToken,
-                    fields: "creative{id,name,thumbnail_url,object_story_spec{video_data,link_data,photo_data,carousel_data},asset_feed_spec{titles,bodies,descriptions,call_to_actions}}"
-                  }
-                }
-              );
-              const creativeData = adCreativeRes.data.creative;
-              if (creativeData) {
-                creativeId = creativeData.id || "N/A";
-                creativeName = creativeData.name || "N/A";
-                thumbnailUrl = creativeData.thumbnail_url || null;
-                const storySpec = creativeData.object_story_spec;
-                const assetFeed = creativeData.asset_feed_spec;
-                if (storySpec) {
-                  if (storySpec.video_data) {
-                    creativeType = "VIDEO";
-                    title = storySpec.video_data.title || "Video Ad";
-                    body = storySpec.video_data.message || "N/A";
-                    cta = storySpec.video_data?.call_to_action?.type || "N/A";
-                    hook = title;
-                  } else if (storySpec.link_data) {
-                    creativeType = "IMAGE/LINK";
-                    title = storySpec.link_data.name || "Link Ad";
-                    body = storySpec.link_data.message || "N/A";
-                    cta = storySpec.link_data?.call_to_action?.type || "N/A";
-                    hook = title;
-                  } else if (storySpec.photo_data) {
-                    creativeType = "PHOTO";
-                    title = storySpec.photo_data.caption || "Photo Ad";
-                    hook = title;
-                  } else if (storySpec.carousel_data) {
-                    creativeType = "CAROUSEL";
-                    title = "Carousel Ad";
-                    hook = storySpec.carousel_data.children?.map((c) => c.link || "").join(" | ") || "N/A";
-                  }
-                }
-                if (assetFeed) {
-                  creativeType = "DYNAMIC";
-                  const headlines = assetFeed.titles?.map((t) => t.text).filter(Boolean) || [];
-                  const bodies = assetFeed.bodies?.map((b) => b.text).filter(Boolean) || [];
-                  const desc = assetFeed.descriptions?.map((d) => d.text).filter(Boolean) || [];
-                  const ctas = assetFeed.call_to_actions?.map((c) => c.value?.link_caption || c.value?.type).filter(Boolean) || [];
-                  title = headlines[0] || desc[0] || "Dynamic Ad";
-                  hook = headlines.join(" | ") || "Dynamic Creative";
-                  body = bodies.join(" | ") || desc.join(" | ") || "Dynamic Creative";
-                  cta = ctas.join(" | ") || "Dynamic CTA";
-                  if (creativeName.includes("{{")) {
-                    creativeName = title;
-                  }
-                }
-              }
-            } catch (e) {
-              console.warn(`Failed to fetch creative for ad ${insight.ad_id}`);
-            }
-            let conversions = 0;
-            if (insight.actions) {
-              insight.actions.forEach((a) => {
-                if (a.action_type.toLowerCase() === conversionEvent.toLowerCase()) {
-                  conversions += Number(a.value || 0);
-                }
-              });
-            }
-            const clicks = Number(insight.clicks || 0);
-            const cvr = clicks ? conversions / clicks * 100 : 0;
-            return {
-              adId: insight.ad_id,
-              adSetId: insight.adset_id,
-              campaignId: insight.campaign_id,
-              adName: insight.ad_name,
-              campaignName: insight.campaign_name,
-              adSetName: insight.adset_name,
-              creativeId,
-              creativeName,
-              title,
-              creativeType,
-              hook,
-              cta,
-              body,
-              thumbnailUrl,
-              device: insight.device_platform || "UNKNOWN",
-              ctr: Number(insight.ctr || 0).toFixed(2),
-              cvr: Number(cvr || 0).toFixed(2),
-              spend: Number(insight.spend || 0),
-              dateStart: insight.date_start,
-              dateStop: insight.date_stop
-            };
-          })
+        const adIds = allInsights.map((insight) => insight.ad_id);
+        const ads = await batchFetch(adIds, fbToken, "id,name,creative");
+        const creativeIds = ads.map((a) => a.creative?.id).filter(Boolean);
+        const creatives = await batchFetch(
+          creativeIds,
+          fbToken,
+          "id,name,thumbnail_url,object_story_spec,asset_feed_spec"
         );
-        console.log(adsWithMetrics);
+        const creativeMap = {};
+        creatives.forEach((c) => creativeMap[c.id] = c);
+        const adsWithMetrics = allInsights.map((insight) => {
+          const adObj = ads.find((a) => a.id === insight.ad_id);
+          const creativeId = adObj?.creative?.id || "N/A";
+          const creativeData = creativeMap[creativeId];
+          let creativeName = "N/A";
+          let creativeType = "UNKNOWN";
+          let hook = "N/A";
+          let cta = "N/A";
+          let body = "N/A";
+          let thumbnailUrl = null;
+          let title = "N/A";
+          if (creativeData) {
+            creativeName = creativeData.name || "N/A";
+            thumbnailUrl = creativeData.thumbnail_url || null;
+            const storySpec = creativeData.object_story_spec;
+            const assetFeed = creativeData.asset_feed_spec;
+            if (assetFeed) {
+              creativeType = "DYNAMIC";
+              const headlines = assetFeed.titles?.map((t) => t.text).filter(Boolean) || [];
+              const bodies = assetFeed.bodies?.map((b) => b.text).filter(Boolean) || [];
+              const desc = assetFeed.descriptions?.map((d) => d.text).filter(Boolean) || [];
+              const ctas = assetFeed.call_to_actions?.map((c) => c.value?.link_caption || c.value?.type).filter(Boolean) || [];
+              title = headlines[0] || desc[0] || "Dynamic Ad";
+              hook = headlines.join(" | ") || "Dynamic Creative";
+              body = bodies.join(" | ") || desc.join(" | ") || "Dynamic Creative";
+              cta = ctas.join(" | ") || "Dynamic CTA";
+              if (creativeName.includes("{{")) creativeName = title;
+            } else if (storySpec) {
+              if (storySpec.video_data) {
+                creativeType = "VIDEO";
+                title = storySpec.video_data.title || "Video Ad";
+                body = storySpec.video_data.message || "N/A";
+                cta = storySpec.video_data?.call_to_action?.type || "N/A";
+                hook = title;
+              } else if (storySpec.link_data) {
+                creativeType = "IMAGE/LINK";
+                title = storySpec.link_data.name || "Link Ad";
+                body = storySpec.link_data.message || "N/A";
+                cta = storySpec.link_data?.call_to_action?.type || "N/A";
+                hook = title;
+              } else if (storySpec.photo_data) {
+                creativeType = "PHOTO";
+                title = storySpec.photo_data.caption || "Photo Ad";
+                hook = title;
+              } else if (storySpec.carousel_data) {
+                creativeType = "CAROUSEL";
+                title = "Carousel Ad";
+                hook = storySpec.carousel_data.children?.map((c) => c.link || "").join(" | ") || "N/A";
+              }
+            }
+          }
+          let conversions = 0;
+          if (insight.actions) {
+            insight.actions.forEach((a) => {
+              if (a.action_type.toLowerCase() === conversionEvent.toLowerCase()) {
+                conversions += Number(a.value || 0);
+              }
+            });
+          }
+          const clicks = Number(insight.clicks || 0);
+          const cvr = clicks ? conversions / clicks * 100 : 0;
+          return {
+            adId: insight.ad_id,
+            adSetId: insight.adset_id,
+            campaignId: insight.campaign_id,
+            adName: insight.ad_name,
+            campaignName: insight.campaign_name,
+            adSetName: insight.adset_name,
+            creativeId,
+            creativeName,
+            //title,
+            creativeType,
+            // hook,
+            cta,
+            // body,
+            thumbnailUrl,
+            device: insight.device_platform || "UNKNOWN",
+            ctr: Number(insight.ctr || 0).toFixed(2),
+            cvr: Number(cvr || 0).toFixed(2),
+            spend: Number(insight.spend || 0),
+            dateStart: insight.date_start,
+            dateStop: insight.date_stop
+          };
+        });
+        console.log("All Metric", adsWithMetrics);
+        console.log("All Metric size", adsWithMetrics.length);
         return res.json(adsWithMetrics);
       } catch (error) {
         console.error("Facebook API error:", error.response?.data || error.message);
@@ -28997,14 +29006,7 @@ var require_getInsightsByGeo = __commonJS({
       if (!adId || !fbToken) {
         return res.status(400).json({ error: "Missing adId or token" });
       }
-      const breakdownMap = {
-        country: "country",
-        state: "region"
-      };
-      const breakdown = breakdownMap[filterType];
-      if (!breakdown) {
-        return res.status(400).json({ error: "Invalid filterType" });
-      }
+      const breakdown = "country";
       try {
         let allInsights = [];
         let nextUrl = `https://graph.facebook.com/v22.0/${adId}/insights`;
@@ -29014,7 +29016,7 @@ var require_getInsightsByGeo = __commonJS({
             params: {
               access_token: fbToken,
               fields: "spend,impressions,clicks,actions,action_values,date_start,date_stop",
-              breakdowns: breakdown,
+              breakdowns: "country",
               date_preset: "last_30d"
             }
           });
@@ -29072,6 +29074,171 @@ var require_getInsightsByGeo = __commonJS({
       }
     };
     module2.exports = getInsightsByGeo;
+  }
+});
+
+// src/controllers/getInsightsByGeoState.js
+var require_getInsightsByGeoState = __commonJS({
+  "src/controllers/getInsightsByGeoState.js"(exports2, module2) {
+    var axios = require_axios();
+    var getInsightsByGeoState = async (req, res) => {
+      console.log("In geo insights");
+      console.log("req.headers", req.headers);
+      const { adId } = req.params;
+      const { fbToken } = req.query;
+      const { filterType } = req.query || "country";
+      const conversionEvent = req.query.conversionEvent || "purchase";
+      if (!adId || !fbToken) {
+        return res.status(400).json({ error: "Missing adId or token" });
+      }
+      const breakdown = "region";
+      try {
+        let allInsights = [];
+        let nextUrl = `https://graph.facebook.com/v22.0/${adId}/insights`;
+        console.log("fbToken:", fbToken);
+        while (nextUrl) {
+          const insightsRes = await axios.get(nextUrl, {
+            params: {
+              access_token: fbToken,
+              fields: "spend,impressions,clicks,actions,action_values,date_start,date_stop",
+              breakdowns: "region",
+              date_preset: "last_30d"
+            }
+          });
+          const data = insightsRes.data.data || [];
+          const insightsWithMetrics = data.map((insight) => {
+            const actionValuesMap = {};
+            if (insight.action_values) {
+              insight.action_values.forEach((a) => {
+                actionValuesMap[a.action_type] = Number(a.value || 0);
+              });
+            }
+            const revenue = actionValuesMap[conversionEvent] || 0;
+            const spend = Number(insight.spend || 0);
+            const roi = spend ? (revenue - spend) / spend * 100 : 0;
+            let conversions = 0;
+            if (insight.actions) {
+              insight.actions.forEach((a) => {
+                if (a.action_type === conversionEvent) {
+                  conversions += Number(a.value || 0);
+                }
+              });
+            }
+            const clicks = Number(insight.clicks || 0);
+            const cpl = conversions > 0 ? spend / conversions : null;
+            const cpc = clicks > 0 ? spend / clicks : null;
+            const cvr = clicks > 0 ? conversions / clicks * 100 : 0;
+            return {
+              breakdownValue: insight[breakdown],
+              spend: spend.toFixed(2),
+              impressions: Number(insight.impressions || 0),
+              clicks,
+              conversions,
+              revenue: revenue.toFixed(2),
+              roi: roi.toFixed(2),
+              cpl: cpl ? cpl.toFixed(2) : null,
+              cpc: cpc ? cpc.toFixed(2) : null,
+              cvr: cvr.toFixed(2),
+              dateStart: insight.date_start,
+              dateStop: insight.date_stop
+            };
+          });
+          allInsights = allInsights.concat(insightsWithMetrics);
+          nextUrl = insightsRes.data.paging?.next || null;
+        }
+        return res.json({
+          adId,
+          filterType,
+          insights: allInsights
+        });
+      } catch (error) {
+        console.error("Facebook Geo Insights API error:", error.response?.data || error.message);
+        return res.status(500).json({
+          error: error.response?.data?.error?.message || error.message
+        });
+      }
+    };
+    module2.exports = getInsightsByGeoState;
+  }
+});
+
+// src/controllers/getImpressionsByAd.js
+var require_getImpressionsByAd = __commonJS({
+  "src/controllers/getImpressionsByAd.js"(exports2, module2) {
+    var axios = require_axios();
+    var getImpressionsByAd = async (req, res) => {
+      console.log("In getImpressionsByAd");
+      console.log("req.headers:", req.headers);
+      const { adId } = req.params;
+      const { fbToken } = req.query;
+      if (!adId || !fbToken) {
+        return res.status(400).json({ error: "Missing adId or token" });
+      }
+      try {
+        const insightsRes = await axios.get(
+          `https://graph.facebook.com/v22.0/${adId}/insights`,
+          {
+            params: {
+              access_token: fbToken,
+              fields: "impressions,spend,clicks,cpc,cpm,actions",
+              date_preset: "last_30d"
+            }
+          }
+        );
+        const insights = insightsRes.data.data?.[0] || {};
+        let linkClicks = 0;
+        if (insights.actions) {
+          insights.actions.forEach((a) => {
+            if (a.action_type === "link_click") {
+              linkClicks += Number(a.value || 0);
+            }
+          });
+        }
+        const dataSummary = {
+          impressions: Number(insights.impressions || 0),
+          spend: Number(insights.spend || 0),
+          clicks: Number(insights.clicks || 0),
+          linkClicks,
+          cpc: insights.cpc ? parseFloat(insights.cpc).toFixed(2) : null,
+          cpm: insights.cpm ? parseFloat(insights.cpm).toFixed(2) : null
+        };
+        const creativeRes = await axios.get(
+          `https://graph.facebook.com/v22.0/${adId}`,
+          {
+            params: {
+              access_token: fbToken,
+              fields: "creative{image_url,thumbnail_url,object_type,object_story_spec}"
+            }
+          }
+        );
+        const creative = creativeRes.data.creative || {};
+        let mediaUrl = null;
+        if (creative.image_url) {
+          mediaUrl = creative.image_url;
+        } else if (creative.thumbnail_url) {
+          mediaUrl = creative.thumbnail_url;
+        } else if (creative.object_story_spec?.video_data?.image_url) {
+          mediaUrl = creative.object_story_spec.video_data.image_url;
+        }
+        return res.json({
+          adId,
+          ...dataSummary,
+          creative: {
+            type: creative.object_type || "unknown",
+            mediaUrl
+          }
+        });
+      } catch (error) {
+        console.error(
+          "Facebook Ad Insights API error:",
+          error.response?.data || error.message
+        );
+        return res.status(500).json({
+          error: error.response?.data?.error?.message || error.message
+        });
+      }
+    };
+    module2.exports = getImpressionsByAd;
   }
 });
 
@@ -29164,6 +29331,8 @@ var require_adRoutes = __commonJS({
     var getCreativeByAccount = require_getCreativeByAccount();
     var getInsightsByAd = require_getInsightsByAd();
     var getInsightsByGeo = require_getInsightsByGeo();
+    var getInsightsByGeoState = require_getInsightsByGeoState();
+    var getImpressionsByAd = require_getImpressionsByAd();
     var getInsightsByGender = require_getInsightsByGender();
     var getInsightsByCost = require_getInsightsByCost();
     var router = express2.Router();
@@ -29184,8 +29353,10 @@ var require_adRoutes = __commonJS({
     router.get("/getCreativeByAccount/:accountId", getCreativeByAccount);
     router.get("/getInsightsByAd/:adId", getInsightsByAd);
     router.get("/getInsightsByGeo/:adId", getInsightsByGeo);
+    router.get("/getInsightsByGeoState/:adId", getInsightsByGeoState);
     router.get("/getInsightsByGender/:adId", getInsightsByGender);
     router.get("/getInsightsByCost/:adId", getInsightsByCost);
+    router.get("/getImpressionsByAd/:adId", getImpressionsByAd);
     module2.exports = router;
   }
 });
