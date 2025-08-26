@@ -13,15 +13,7 @@ const getInsightsByGeo = async (req, res) => {
     return res.status(400).json({ error: "Missing adId or token" });
   }
 
-  const breakdownMap = {
-    country: "country",
-    state: "region",
-  };
-
-  const breakdown = breakdownMap[filterType];
-  if (!breakdown) {
-    return res.status(400).json({ error: "Invalid filterType" });
-  }
+  const breakdown = "country";
 
   try {
     let allInsights = [];
@@ -33,7 +25,7 @@ const getInsightsByGeo = async (req, res) => {
         params: {
           access_token: fbToken,
           fields: "spend,impressions,clicks,actions,action_values,date_start,date_stop",
-          breakdowns: breakdown,
+          breakdowns: "country",
           date_preset: "last_30d",
         },
       });

@@ -13,6 +13,8 @@ const { getCampaignsWithData } = require('../controllers/getCompainsWithData.js'
 const getCreativeByAccount = require('../controllers/getCreativeByAccount.js');
 const getInsightsByAd = require('../controllers/getInsightsByAd.js');
 const getInsightsByGeo = require('../controllers/getInsightsByGeo.js');
+const getInsightsByGeoState = require('../controllers/getInsightsByGeoState.js');
+const getImpressionsByAd = require('../controllers/getImpressionsByAd.js');
 const getInsightsByGender = require('../controllers/getInsightsByGender.js');
 const getInsightsByCost = require('../controllers/getInsightsByCost.js');
 const router = express.Router();
@@ -38,7 +40,9 @@ router.get('/campaigns/:accountId/getProductiveInsight', getProductiveInsightByM
 router.get('/getCreativeByAccount/:accountId', getCreativeByAccount);
 router.get('/getInsightsByAd/:adId', getInsightsByAd);
 router.get('/getInsightsByGeo/:adId', getInsightsByGeo);
+router.get('/getInsightsByGeoState/:adId', getInsightsByGeoState);
 router.get('/getInsightsByGender/:adId', getInsightsByGender);
 router.get('/getInsightsByCost/:adId', getInsightsByCost);
+router.get('/getImpressionsByAd/:adId', getImpressionsByAd);
 
 module.exports = router;
